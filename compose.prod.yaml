@@ -1,0 +1,96 @@
+# Souq in production (the practice server, souq.test). Nginx on the server sits in front.
+# Images come from GHCR (built by .github/workflows/cd.yml). Settings and secrets: .env.production
+#
+#   docker compose -f compose.prod.yaml --env-file .env.production up -d
+name: souq-prod
+
+x-app-env: &app-env
+  env_file: .env.production
+  restart: unless-stopped
+
+services:
+  web:
+    image: ${SOUQ_IMAGE:-ghcr.io/fsc-student/souq}:${SOUQ_TAG:-latest}
+    <<: *app-env
+    ports:
+      - "127.0.0.1:3000:3000" # only Nginx on this server can reach it
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  realtime:
+    image: ${SOUQ_IMAGE:-ghcr.io/fsc-student/souq}-realtime:${SOUQ_TAG:-latest}
+    <<: *app-env
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ${SOUQ_IMAGE:-ghcr.io/fsc-student/souq}-worker:${SOUQ_TAG:-latest}
+    <<: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: souq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: souq
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U souq -d souq"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Practice stand-ins for outside services (on a real launch: S3, an email provider, Stripe).
+  s3:
+    image: adobe/s3mock
+    restart: unless-stopped
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: souq
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /home/cnb/store
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - s3-data:/home/cnb
+
+  mail:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  stripe:
+    image: stripe/stripe-mock
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  redis-data:
+  s3-data:

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>مزوّد تجريبي محلي</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: #f1f5f9;
+        color: #0f172a;
+      }
+      main {
+        max-width: 420px;
+        margin: 72px auto;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        padding: 32px;
+      }
+      .badge {
+        display: inline-block;
+        background: #fef3c7;
+        color: #92400e;
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 13px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 16px 0 4px;
+      }
+      p {
+        color: #475569;
+        font-size: 14px;
+      }
+      .account {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px;
+        margin: 20px 0;
+      }
+      .avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #cffafe;
+        color: #155e75;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      .email {
+        direction: ltr;
+        unicode-bidi: isolate;
+        color: #64748b;
+        font-size: 13px;
+      }
+      ul {
+        color: #475569;
+        font-size: 14px;
+        padding-inline-start: 20px;
+      }
+      button {
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        background: #0e7490;
+        color: #fff;
+        font-size: 16px;
+        padding: 12px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="badge">مزوّد تجريبي محلي، بيشتغل متل Google</span>
+      <h1>تسجيل الدخول إلى سوق</h1>
+      <p>سوق بدو يعرف مين إنتو. هالصفحة هي صفحة المزوّد، مش صفحة سوق.</p>
+      <div class="account">
+        <div class="avatar">ع</div>
+        <div>
+          <div>عمر</div>
+          <div class="email">omar@example.com</div>
+        </div>
+      </div>
+      <p>سوق رح ياخد:</p>
+      <ul>
+        <li>اسمكم</li>
+        <li>إيميلكم</li>
+      </ul>
+      <form method="post">
+        <input type="hidden" name="username" value="google-demo-omar" />
+        <input
+          type="hidden"
+          name="claims"
+          value='{"email":"omar@example.com","email_verified":true,"name":"عمر"}'
+        />
+        <button type="submit">موافقة ومتابعة</button>
+      </form>
+    </main>
+  </body>
+</html>

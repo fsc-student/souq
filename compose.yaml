@@ -1,0 +1,130 @@
+# Local development services for Souq.
+# The Next.js app runs on your machine with `npm run dev`.
+name: souq
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: souq
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: souq
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U souq -d souq"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # A separate, throwaway database for the integration tests (video 212).
+  # Data lives in memory (tmpfs) and is rebuilt before every test run.
+  db-test:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: souq
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: souq_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U souq -d souq_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Local S3-compatible object storage for images (stand-in for AWS S3).
+  s3:
+    image: adobe/s3mock
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: souq
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /home/cnb/store
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports:
+      - "9090:9090"
+    volumes:
+      - s3-data:/home/cnb
+
+  # Local OpenID Connect test provider. It behaves like "Sign in with Google" on our machine.
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:latest
+    environment:
+      JSON_CONFIG_PATH: /config/config.json
+    ports:
+      - "4300:8080"
+    volumes:
+      - ./oidc:/config:ro
+
+  # Realtime chat service (Socket.IO). Built from realtime/Dockerfile.
+  realtime:
+    build:
+      context: .
+      dockerfile: realtime/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://souq:change-me@db:5432/souq
+      REDIS_URL: redis://redis:6379
+      REALTIME_PORT: "4000"
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Stripe's official local test server: same API, no real money, no account.
+  stripe:
+    image: stripe/stripe-mock
+    ports:
+      - "12111:12111"
+
+  # Mailpit catches every email locally. Inbox: http://localhost:8025
+  mail:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025" # web inbox
+      - "1025:1025" # SMTP
+
+  # Background jobs (BullMQ). Built from worker/Dockerfile.
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://souq:change-me@db:5432/souq
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  redis-data:
+  s3-data:
